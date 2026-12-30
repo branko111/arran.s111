@@ -1,0 +1,76 @@
+namespace t
+
+// s: 0 x, 1 y, 2 facing, 3 score, 4 fires lit, 5 kid x, 6 kid y, 7 kid target,
+// 8 pause, 9 seed, 10 won, 11 sprayed fire, 16..25 fire strength, 32.. spot x,y
+// keys: 1 left, 2 right, 4 up, 8 down, 16 water.  result: 1 lit, 2 out, 4 won, 8 spraying
+@export("step") pub fn step(mut s: [f32], dt: f32, keys: u32) -> u32 {
+    let ev = 0u32
+    let x = s[0]
+    let y = s[1]
+    let v = 230.0f32 * dt
+    if keys & 1 != 0 { x = x - v; s[2] = -1.0 }
+    if keys & 2 != 0 { x = x + v; s[2] = 1.0 }
+    if x < 40.0 { x = 40.0 }
+    if x > 920.0 { x = 920.0 }
+    if !river(x, s[1]) { s[0] = x }
+    if keys & 4 != 0 { y = y - v }
+    if keys & 8 != 0 { y = y + v }
+    if y < 80.0 { y = 80.0 }
+    if y > 610.0 { y = 610.0 }
+    if !river(s[0], y) { s[1] = y }
+
+    let burning = 0u32
+    s[11] = -1.0
+    for i in 0..10 {
+        if s[16 + i] > 0.0 {
+            burning += 1
+            if keys & 16 != 0 && s[11] < 0.0 && near(s[0], s[1], s[32 + i * 2], s[33 + i * 2], 130.0) {
+                s[11] = i.to_f32()
+                s[16 + i] = s[16 + i] - dt
+                if s[16 + i] <= 0.0 {
+                    s[16 + i] = 0.0
+                    s[3] = s[3] + 100.0
+                    ev |= 2
+                }
+            }
+        }
+    }
+    if keys & 16 != 0 { ev |= 8 }
+
+    if s[4] < 10.0 {
+        let t = s[7].to_u64()
+        let tx = s[32 + t * 2]
+        let ty = s[33 + t * 2]
+        let k = 170.0f32 * dt
+        s[5] = toward(s[5], tx, k)
+        s[6] = toward(s[6], ty, k)
+        if near(s[5], s[6], tx, ty, 6.0) {
+            s[8] = s[8] + dt
+            if s[8] > 1.2 && burning < 3 {
+                s[16 + t] = 1.5
+                s[4] = s[4] + 1.0
+                s[8] = 0.0
+                ev |= 1
+                // next unused spot: step by 3 visits all ten once
+                s[7] = ((t + 3) % 10).to_f32()
+            }
+        }
+    } else if burning == 0 && s[10] == 0.0 {
+        s[10] = 1.0
+        ev |= 4
+    }
+    ev
+}
+
+fn toward(a: f32, b: f32, k: f32) -> f32 {
+    if a + k < b { a + k } else if a - k > b { a - k } else { b }
+}
+fn near(ax: f32, ay: f32, bx: f32, by: f32, r: f32) -> bool {
+    (ax - bx) * (ax - bx) + (ay - by) * (ay - by) < r * r
+}
+// the River Tweed can only be crossed on Tweed Bridge
+fn river(x: f32, y: f32) -> bool {
+    y > 455.0 && y < 540.0 && (x < 440.0 || x > 520.0)
+}
+
+pub fn main() {}

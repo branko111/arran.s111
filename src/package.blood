@@ -1,0 +1,6 @@
+Package {
+    name: "t"
+    version: "0.1.0"
+    entry: "t.main"
+    ffi: Ffi { symbols: ["step"] }
+}

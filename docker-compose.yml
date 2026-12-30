@@ -1,0 +1,6 @@
+services:
+  arran:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "80"
